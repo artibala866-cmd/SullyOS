@@ -894,12 +894,16 @@ export default function MemoryPalaceApp() {
     const [embModel, setEmbModel] = useState(memoryPalaceConfig.embedding.model || 'BAAI/bge-m3');
     const [embDimensions, setEmbDimensions] = useState(memoryPalaceConfig.embedding.dimensions || 1024);
     const [configSaved, setConfigSaved] = useState(false);
+    const [testingEmb, setTestingEmb] = useState(false);
+    const [testResult, setTestResult] = useState<string | null>(null);
 
     // 副 API 配置（全局配置）
     const [lightUrl, setLightUrl] = useState(memoryPalaceConfig.lightLLM.baseUrl || '');
     const [lightKey, setLightKey] = useState(memoryPalaceConfig.lightLLM.apiKey || '');
     const [lightModel, setLightModel] = useState(memoryPalaceConfig.lightLLM.model || '');
     const [lightSaved, setLightSaved] = useState(false);
+    const [testingLight, setTestingLight] = useState(false);
+    const [lightTestResult, setLightTestResult] = useState<string | null>(null);
 
     // Rerank 配置（全局；cross-encoder 二次排序，独立于主召回的可选增强通道）
     const [rrEnabled, setRrEnabled] = useState(!!memoryPalaceConfig.rerank?.enabled);
@@ -908,6 +912,8 @@ export default function MemoryPalaceApp() {
     const [rrModel, setRrModel] = useState(memoryPalaceConfig.rerank?.model || 'BAAI/bge-reranker-v2-m3');
     const [rrTopN, setRrTopN] = useState(memoryPalaceConfig.rerank?.topN || 5);
     const [rrSaved, setRrSaved] = useState(false);
+    const [rrTesting, setRrTesting] = useState(false);
+    const [rrTestResult, setRrTestResult] = useState<string | null>(null);
 
     // 远程向量存储配置
     const [rvUrl, setRvUrl] = useState(remoteVectorConfig.supabaseUrl);
@@ -3287,6 +3293,67 @@ export default function MemoryPalaceApp() {
                         {lightSaved ? '✓ 已保存' : '保存副 API 配置'}
                     </button>
 
+
+                    {/* 测试副 API 连接 */}
+                    <button
+                        onClick={async () => {
+                            if (!lightUrl.trim() || !lightKey.trim() || !lightModel.trim()) return;
+                            setTestingLight(true);
+                            setLightTestResult(null);
+                            try {
+                                const res = await fetch(`${lightUrl.trim().replace(/\\/+$/, '')}/chat/completions`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Authorization': `Bearer ${lightKey.trim()}`,
+                                    },
+                                    body: JSON.stringify({
+                                        model: lightModel.trim(),
+                                        messages: [{ role: 'user', content: 'Hi' }],
+                                        max_tokens: 5,
+                                    }),
+                                });
+                                if (res.ok) {
+                                    const data = await res.json();
+                                    const reply = (data.choices?.[0]?.message?.content || '').toString();
+                                    setLightTestResult(`[ok]连接成功 — 模型回复: "${reply.slice(0, 30)}"`);
+                                } else {
+                                    const text = await res.text().catch(() => '');
+                                    setLightTestResult(`[err]HTTP ${res.status}: ${text.slice(0, 120)}`);
+                                }
+                            } catch (err: any) {
+                                setLightTestResult(`[err]连接失败: ${err?.message || String(err)}`);
+                            } finally {
+                                setTestingLight(false);
+                            }
+                        }}
+                        disabled={testingLight || !lightUrl.trim() || !lightKey.trim() || !lightModel.trim()}
+                        style={{
+                            width: '100%', marginTop: 8, padding: '10px 0', borderRadius: 12,
+                            border: '1px solid #52525244', fontWeight: 600, fontSize: 13,
+                            color: '#525252', background: 'white',
+                            cursor: (testingLight || !lightUrl.trim() || !lightKey.trim() || !lightModel.trim()) ? 'not-allowed' : 'pointer',
+                            opacity: (!lightUrl.trim() || !lightKey.trim() || !lightModel.trim()) ? 0.5 : 1,
+                        }}
+                    >
+                        {testingLight ? '测试中...' : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <Icon name="beaker" size={13} />
+                                <span>测试 API 连接</span>
+                            </span>
+                        )}
+                    </button>
+
+                    {lightTestResult && (
+                        <div style={{
+                            marginTop: 8, fontSize: 12, padding: '8px 12px', borderRadius: 8,
+                            background: lightTestResult.startsWith('[ok]') ? '#f7f7f7' : '#f7f7f7',
+                            color: lightTestResult.startsWith('[ok]') ? '#525252' : '#525252',
+                        }}>
+                            <StatusMessage msg={lightTestResult} />
+                        </div>
+                    )}
+
                     {!guideSetup && !hasLightApi && (
                         <div style={{ marginTop: 8, fontSize: 11, color: '#666666', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 5 }}>
                             <Icon name="warning" size={12} />
@@ -3438,6 +3505,52 @@ export default function MemoryPalaceApp() {
                         }}
                     >
                         {configSaved ? '✓ 已保存' : '保存配置'}
+                    </button>
+
+
+
+                    {/* 测试 Embedding 连接 */}
+                    <button
+                        onClick={async () => {
+                            if (!embUrl.trim() || !embKey.trim()) return;
+                            setTestingEmb(true);
+                            setTestResult(null);
+                            try {
+                                const { getEmbedding } = await import('../utils/memoryPalace/embedding');
+                                const config = {
+                                    baseUrl: embUrl.trim(),
+                                    apiKey: embKey.trim(),
+                                    model: embModel.trim() || 'BAAI/bge-m3',
+                                    dimensions: embDimensions || 1024,
+                                };
+                                const vec = await getEmbedding('测试文本', config);
+                                setTestResult(`[ok]成功！返回 ${vec.length} 维向量`);
+                            } catch (err: any) {
+                                setTestResult(`[err]失败：${err.message}`);
+                            } finally {
+                                setTestingEmb(false);
+                            }
+                        }}
+                        disabled={testingEmb || !embUrl.trim() || !embKey.trim()}
+                        style={{
+                            width: '100%',
+                            marginTop: 8,
+                            padding: '10px 0',
+                            borderRadius: 12,
+                            border: '1px solid #33333344',
+                            fontWeight: 600,
+                            fontSize: 13,
+                            color: '#333333',
+                            background: 'white',
+                            cursor: testingEmb ? 'not-allowed' : 'pointer',
+                        }}
+                    >
+                        {testingEmb ? '测试中...' : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <Icon name="beaker" size={13} />
+                                <span>测试连接</span>
+                            </span>
+                        )}
                     </button>
 
                     <SkipVectorMemoryChoice />
@@ -3594,6 +3707,59 @@ export default function MemoryPalaceApp() {
                     >
                         {rrSaved ? '✓ 已保存' : '保存 Rerank 配置'}
                     </button>
+
+
+                    {/* 测试 rerank 连接 */}
+                    <button
+                        onClick={async () => {
+                            if (!rrUrl.trim() || !rrKey.trim()) return;
+                            setRrTesting(true);
+                            setRrTestResult(null);
+                            try {
+                                const { rerankDocuments } = await import('../utils/memoryPalace/rerank');
+                                const results = await rerankDocuments(
+                                    { baseUrl: rrUrl.trim(), apiKey: rrKey.trim(), model: rrModel.trim() || 'BAAI/bge-reranker-v2-m3' },
+                                    '测试问题：外公身体怎么样',
+                                    ['外公前几天去医院做了心脏检查，结果正常', '今天下雨了，路上有点堵', '她最喜欢吃妈妈做的红烧肉'],
+                                    3,
+                                );
+                                if (results.length > 0) {
+                                    setRrTestResult(`[ok]成功！返回 ${results.length} 条，top1 index=${results[0].index} score=${results[0].relevance_score.toFixed(3)}`);
+                                } else {
+                                    setRrTestResult('[warn]API 接通了但返回空数组，检查模型名是否正确');
+                                }
+                            } catch (err: any) {
+                                setRrTestResult(`[err]失败：${err.message}`);
+                            } finally {
+                                setRrTesting(false);
+                            }
+                        }}
+                        disabled={rrTesting || !rrUrl.trim() || !rrKey.trim()}
+                        style={{
+                            width: '100%', marginTop: 8, padding: '10px 0',
+                            borderRadius: 12, border: '1px solid #57575744',
+                            fontWeight: 600, fontSize: 13, color: '#666666',
+                            background: 'white',
+                            cursor: rrTesting ? 'not-allowed' : 'pointer',
+                        }}
+                    >
+                        {rrTesting ? '测试中...' : (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                <Icon name="beaker" size={13} />
+                                <span>测试 rerank 连接</span>
+                            </span>
+                        )}
+                    </button>
+
+                    {rrTestResult && (
+                        <div style={{
+                            marginTop: 8, fontSize: 12, padding: '8px 12px', borderRadius: 8,
+                            background: rrTestResult.startsWith('[ok]') ? '#f7f7f7' : rrTestResult.startsWith('[warn]') ? '#f7f7f7' : '#f7f7f7',
+                            color: rrTestResult.startsWith('[ok]') ? '#525252' : rrTestResult.startsWith('[warn]') ? '#525252' : '#525252',
+                        }}>
+                            <StatusMessage msg={rrTestResult} />
+                        </div>
+                    )}
 
                 </details>
 
