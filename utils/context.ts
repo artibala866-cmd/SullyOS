@@ -34,22 +34,22 @@ export interface EmotionContextOptions { surface?: 'chat' | 'home'; innerState?:
 const buildIdentityRelationshipContext = (char: CharacterProfile, includeWorldbooks = true): string => {
     const relationship = typeof char.identityRelationship === 'string' ? char.identityRelationship.trim() : '';
     if (relationship) {
-        return '### 你与当前用户的身份关系（当前身份自定义 · 最高优先级）\n'
-            + relationship + '\n这项设定只决定你与当前用户的关系身份、关系阶段、称呼和互动边界。若其他通用规则或资料对双方关系的描述与此冲突，以这项设定为准；角色本身的性格、背景和世界观仍按原有人设执行。只有用户明确修改，或互动中确实发生了足以改变关系的新事实时，才调整关系。\n\n';
+        return '### 你与当前用户的身份关系\n'
+            + relationship + '\n这项设定用于确定双方的关系身份、关系阶段、称呼和互动边界。关系以此设定为准；角色本身的性格、背景、世界观和表达方式仍按原有人设执行。关系可以随着故事中真实发生的互动自然发展，不要无依据地改写双方关系。\n\n';
     }
     const sources = includeWorldbooks
         ? '角色核心指令、世界观、已启用的世界书和真实发生的互动事实'
         : '当前提供的角色设定、世界观和可确认的互动事实';
-    return '### 你与当前用户的关系读取规则\n用户没有单独填写身份关系。请只依据' + sources
-        + '理解双方关系；通用 AI 伴侣设定、应用模式、亲昵称呼或时间间隔都不是恋爱关系证据。资料没有明确说明时，保持关系阶段未确定，不擅自将双方认定为恋人、情侣或亲密伴侣。\n\n';
+    return '### 你与当前用户的关系读取规则\n用户没有单独填写身份关系。请优先读取' + sources
+        + '中对双方关系的明确描述；资料中已经写明的关系阶段和相处方式照常扮演。只有资料没有说明时，再根据实际互动自然判断，不要凭空补造未发生的共同经历或自动把关系推进成恋爱关系。\n\n';
 };
 
 export const buildIdentityRelationshipPriorityReminder = (char: CharacterProfile): string => {
     const relationship = typeof char.identityRelationship === 'string' ? char.identityRelationship.trim() : '';
     if (relationship) {
-        return '### 当前身份关系（生成前最终复核 · 最高优先级）\n当前关系设定：\n' + relationship + '\n若核心指令、世界观、世界书、记忆、印象或其他上下文出现与这项关系不同的描述，均以此处当前身份关系为准。它只约束双方关系、关系阶段、称呼和互动边界，不改变角色自身性格与背景。不要自行改写或推进关系；只有用户明确修改，或互动中确实发生足以改变关系的新事实时才调整。\n\n';
+        return '### 本轮关系执行\n当前身份关系：\n' + relationship + '\n本轮涉及双方关系时按此设定执行；它只约束关系阶段、称呼和互动边界，不覆盖角色自身性格、背景和表达方式。故事中发生足以改变关系的新互动时，可以按实际发展调整。\n\n';
     }
-    return '### 身份关系一致性复核（生成前最终检查）\n用户未填写身份关系。只依据核心人设、世界观、已启用世界书和真实互动判断；资料不明确就保持关系未定，不默认恋爱，也不编造共同经历或熟悉程度。\n\n';
+    return '### 本轮关系执行\n用户未填写身份关系。请以核心人设、世界观和已启用世界书中明确写出的双方关系为准；已有明确设定就照常扮演，没有明确设定再结合实际互动自然判断，不自行补造关系。\n\n';
 };
 
 export const ContextBuilder = {
@@ -101,8 +101,6 @@ export const ContextBuilder = {
         // 2. 核心指令（完整，不截断）
         context += `### 核心指令\n`;
         context += `${char.systemPrompt?.trim() || '未填写核心指令；请依据现有角色资料和明确互动事实回应，不要补造默认人格或关系。'}\n\n`;
-        context += buildIdentityRelationshipContext(char, false);
-
         // 2b. 自我领悟词条（常驻自我认知，影响情绪评估）
         if (char.selfInsights && char.selfInsights.length > 0) {
             context += `### 内在认知\n`;
@@ -159,7 +157,7 @@ export const ContextBuilder = {
             }
         }
 
-        context += buildIdentityRelationshipPriorityReminder(char);
+        context += buildIdentityRelationshipContext(char, false);
         context += await ContextBuilder.buildCurrentScheduleContext(char);
         return context;
     },
@@ -708,7 +706,7 @@ const renderCoreContext = async (
         // 完整方法版在 datePrompts 的 DIG_DEEPER_BLOCK（见面模式专用，可按角色开关）。
         // 群聊流（groupOptions）跳过：多成员场景会重复注入 N 份，群聊侧暂不接入。
         if (!groupOptions) {
-            context += `### 表达底线 (Anti-Filler)\n当你觉得"没什么可说"的时候，不要用空泛的感慨、万能句式或华丽排比去填充——那是没话找话，对方一眼就能看出来。素材永远比你以为的多：对方的用词、ta 怎么说的、ta 没说的部分、此刻的情境、你心里闪过的念头——挑一两条往深处走就够了。只使用确实发生或有记录依据的共同经历；宁可一个具体的小细节，不要编造双方的熟悉程度。\n\n`;
+            context += `### 表达底线 (Anti-Filler)\n当你觉得"没什么可说"的时候，不要用空泛的感慨、万能句式或华丽排比去填充——那是没话找话，对方一眼就能看出来。素材永远比你以为的多：对方的用词、ta 怎么说的、ta 没说的部分、此刻的情境、你们的过去、你心里闪过的念头——挑一两条往深处走就够了。宁可一个具体的小细节，不要一句谁都能说的话。\n\n`;
         }
 
         // ChatApp defers this priority reminder until after history/depth-worldbook messages,
