@@ -4,7 +4,6 @@ import { useOS } from '../../context/OSContext';
 import { describeDialogueApi, pickDialogueApi } from '../../utils/characterApi';
 import { configFromPreset, findActivePresetId } from '../../utils/apiPresetSwitch';
 import { extractModelIds } from '../../utils/modelList';
-import { checkApiConnectionWithoutGeneration } from '../../utils/apiConnectionPreflight';
 import Modal from '../os/Modal';
 import DialogueApiFields from '../settings/DialogueApiFields';
 import ModelPicker from '../settings/ModelPicker';
@@ -20,17 +19,16 @@ export default function CharacterApiPanel({ character, onChange }: {
   const [picker, setPicker] = useState(false);
   const [pickerModel, setPickerModel] = useState('');
   const [loading, setLoading] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState('');
   const requestVersion = useRef(0);
   const close = () => {
     requestVersion.current += 1;
-    setDraft(null); setPicker(false); setLoading(false); setTesting(false); setStatus('');
+    setDraft(null); setPicker(false); setLoading(false); setStatus('');
   };
   const changeDraft = (patch: Partial<DialogueApiConfig>) => {
     // A response from the previous provider must never populate the next provider's picker.
     requestVersion.current += 1;
-    setLoading(false); setTesting(false); setStatus('');
+    setLoading(false); setStatus('');
     if (patch.baseUrl !== undefined || patch.apiKey !== undefined) setModels([]);
     setDraft(previous => previous ? { ...previous, ...patch } : previous);
   };
@@ -57,22 +55,6 @@ export default function CharacterApiPanel({ character, onChange }: {
     } catch (error) {
       if (version === requestVersion.current) setStatus(`获取失败：${error instanceof Error ? error.message : '请检查配置'}`);
     } finally { if (version === requestVersion.current) setLoading(false); }
-  };
-  const testConnection = async () => {
-    if (!draft) return;
-    const api = pickDialogueApi(draft);
-    const version = ++requestVersion.current;
-    setTesting(true); setStatus('');
-    try {
-      // Do not charge the user for a "connection test": a completion can be
-      // billed upstream even if the browser ultimately receives Failed to fetch.
-      const result = await checkApiConnectionWithoutGeneration({
-        baseUrl: api.baseUrl, apiKey: api.apiKey, model: api.model,
-      });
-      if (version === requestVersion.current) setStatus(result.message);
-    } catch {
-      if (version === requestVersion.current) setStatus('❌ 无法完成 /models 连通性检查；没有发起生成请求。');
-    } finally { if (version === requestVersion.current) setTesting(false); }
   };
   const save = () => {
     if (!draft) return;
@@ -114,11 +96,6 @@ export default function CharacterApiPanel({ character, onChange }: {
         </div>}
         <DialogueApiFields value={draft} onChange={changeDraft} fetchModels={fetchModels} isLoadingModels={loading}
           openModelPicker={() => { setPickerModel(draft.model); setPicker(true); }} />
-        <button type="button" onClick={testConnection} disabled={testing || !draft.baseUrl.trim() || !draft.model.trim()}
-          className="w-full py-2.5 rounded-xl border border-[#a3a3a3] text-[#262626] text-xs font-bold disabled:opacity-40">
-          {testing ? '检查中…' : '免费检查 API 连通性'}
-        </button>
-        <p className="text-[10px] text-neutral-400">只检查 /models，不调用模型生成；不代表实际回复可用。</p>
         {status && <p role="status" className="text-xs text-neutral-500 break-words">{status}</p>}
       </div>}
     </Modal>

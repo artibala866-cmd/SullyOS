@@ -13,7 +13,6 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useOS } from '../context/OSContext';
 import { Capacitor } from '@capacitor/core';
 import { safeResponseJson } from '../utils/safeApi';
-import { checkApiConnectionWithoutGeneration } from '../utils/apiConnectionPreflight';
 import { extractModelIds, normalizeModelIds } from '../utils/modelList';
 import { shareOrDownloadBlob } from '../utils/shareExport';
 import { isAnalyticsConfigured, isAnalyticsEnabled, setAnalyticsEnabled, trackEvent } from '../utils/analytics';
@@ -751,9 +750,6 @@ const Settings: React.FC = () => {
   }, []);
 
   const [statusMsg, setStatusMsg] = useState('');
-  const [testingApi, setTestingApi] = useState(false);
-  const testingApiRef = useRef(false);
-  const [testApiResult, setTestApiResult] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const avatarModelBackupInputRef = useRef<HTMLInputElement>(null);
   const refreshAvatarModelInventory = useCallback(async () => {
@@ -2430,42 +2426,6 @@ const Settings: React.FC = () => {
                     </p>
                 )}
 
-                <button
-                    onClick={async () => {
-                        if (testingApiRef.current || !localUrl.trim() || !localKey.trim() || !localModel.trim()) return;
-                        testingApiRef.current = true;
-                        setTestingApi(true);
-                        setTestApiResult(null);
-                        try {
-                            const result = await checkApiConnectionWithoutGeneration({
-                                baseUrl: localUrl, apiKey: localKey, model: localModel,
-                            });
-                            setTestApiResult(result.message);
-                        } catch (err: any) {
-                            setTestApiResult(`❌ /models 连通性检查失败：${err?.message || '未知错误'}。没有发起模型生成请求。`);
-                        } finally {
-                            testingApiRef.current = false;
-                            setTestingApi(false);
-                        }
-                    }}
-                    disabled={testingApi || !localUrl.trim() || !localKey.trim() || !localModel.trim()}
-                    className={`w-full py-2.5 rounded-2xl font-bold text-sm border mt-2 active:scale-95 transition-all ${
-                        testingApi || !localUrl.trim() || !localKey.trim() || !localModel.trim()
-                            ? 'border-slate-200 text-slate-400 bg-slate-50'
-                            : 'border-primary/30 text-primary bg-primary/5 hover:bg-primary/10'
-                    }`}
-                >
-                    {testingApi ? '检查中...' : '免费检查 API 连通性'}
-                </button>
-
-                
-                {testApiResult && (
-                    <div className={`mt-2 text-xs px-3 py-2 rounded-xl ${
-                        testApiResult.startsWith('✅') ? 'bg-neutral-50 text-neutral-700' : 'bg-neutral-50 text-neutral-600'
-                    }`}>
-                        {testApiResult}
-                    </div>
-                )}
             </div>
         </SettingsSection>
 
