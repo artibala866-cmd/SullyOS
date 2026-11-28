@@ -40,7 +40,7 @@ describe('实际聊天提示词中的身份关系优先级', () => {
         expect(prompt).toContain('世界书冲突：用户是角色的伴侣。');
         expect(finalRule).toBeGreaterThan(prompt.indexOf('世界书冲突：用户是角色的伴侣。'));
         expect(prompt.slice(finalRule)).toContain(char.identityRelationship);
-        expect(prompt.slice(finalRule)).toContain('关系以此设定为准');
+        expect(prompt.slice(finalRule)).toContain('本轮涉及双方关系时按此设定执行');
         expect((prompt.match(/本轮关系执行/g) || []).length).toBe(1);
     });
 });
