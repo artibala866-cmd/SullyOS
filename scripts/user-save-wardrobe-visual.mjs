@@ -98,8 +98,23 @@ try {
   assert.equal(b.count, 10);
   console.log('PASS 10 chat backgrounds and shared settings: original → second identity → original; 390px and 320px screenshots:', out);
 } finally {
-  socket?.close();
+  try { socket?.close(); } catch {}
   browser.kill('SIGTERM');
-  await sleep(150);
-  rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  // Chromium may still be writing to Default/ after the WebSocket closes.
+  // Wait for process exit before removing its profile; a short fixed sleep can
+  // race Cache_Data cleanup and fail an otherwise successful visual check.
+  for (let i = 0; i < 40 && browser.exitCode === null && browser.signalCode === null; i++)
+    await sleep(100);
+  if (browser.exitCode === null && browser.signalCode === null) {
+    browser.kill('SIGKILL');
+    for (let i = 0; i < 20 && browser.exitCode === null && browser.signalCode === null; i++)
+      await sleep(100);
+  }
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
+  } catch (error) {
+    // Temporary browser-profile cleanup must not overturn screenshots already
+    // checked; leave a diagnostic if the OS still holds a cache file open.
+    console.warn('Chrome temporary profile cleanup warning:', error);
+  }
 }
