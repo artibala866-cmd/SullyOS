@@ -12,8 +12,7 @@ import { useFirstUseGuideStep } from '../utils/firstUseGuide';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useOS } from '../context/OSContext';
 import { Capacitor } from '@capacitor/core';
-import { safeResponseJson } from '../utils/safeApi';
-import { testDialogueApiConnection } from '../utils/dialogueApiConnectionTest';
+import { extractContent, safeResponseJson } from '../utils/safeApi';
 import { extractModelIds, normalizeModelIds } from '../utils/modelList';
 import { shareOrDownloadBlob } from '../utils/shareExport';
 import { isAnalyticsConfigured, isAnalyticsEnabled, setAnalyticsEnabled, trackEvent } from '../utils/analytics';
@@ -2437,10 +2436,25 @@ const Settings: React.FC = () => {
                         setTestingApi(true);
                         setTestApiResult(null);
                         try {
-                            const result = await testDialogueApiConnection({
-                                baseUrl: localUrl, apiKey: localKey, model: localModel, stream: localStream,
+                            const res = await fetch(`${localUrl.trim().replace(/\/+$/, '')}/chat/completions`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localKey.trim()}` },
+                                body: JSON.stringify({
+                                    model: localModel.trim(),
+                                    messages: [{ role: 'user', content: 'Hi' }],
+                                    max_tokens: 5,
+                                    stream: localStream,
+                                }),
                             });
-                            setTestApiResult(result);
+                            if (res.ok) {
+                                // 走 safeResponseJson —— 它能透明把 SSE 流响应拼成普通 chat/completion 结构
+                                const data = await safeResponseJson(res);
+                                const reply = extractContent(data);
+                                setTestApiResult(`✅ 连接成功 — 模型回复: "${reply.slice(0, 30)}"`);
+                            } else {
+                                const text = await res.text().catch(() => '');
+                                setTestApiResult(`❌ HTTP ${res.status}: ${text.slice(0, 100)}`);
+                            }
                         } catch (err: any) {
                             setTestApiResult(`❌ 测试请求失败: ${err?.message || '未知错误'}`);
                         } finally {

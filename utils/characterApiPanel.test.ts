@@ -62,10 +62,27 @@ describe('character API draft transaction', () => {
     await click('取消');
     expect(onChange).not.toHaveBeenCalled();
   });
-  it('does not expose a free API connectivity check', async () => {
+  it('tests the actual model reply with one chat completion and does not save the role draft', async () => {
+    const network = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: 'Hello from model' } }],
+    }), { headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', network);
     await click('为角色使用独立 API');
-    expect(host.textContent).not.toContain('免费检查 API 连通性');
-    expect([...host.querySelectorAll('button')].some(button => button.textContent?.includes('免费检查 API 连通性'))).toBe(false);
+    await click('测试连接');
+    expect(host.textContent).toContain('连接成功');
+    expect(network).toHaveBeenCalledTimes(1);
+    const [url, options] = network.mock.calls[0] as any;
+    expect(url).toBe('https://global.test/v1/chat/completions');
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toBe('Bearer global');
+    expect(JSON.parse(options.body)).toEqual({
+      model: 'global-model',
+      messages: [{ role: 'user', content: 'Hi' }],
+      max_tokens: 5,
+      stream: false,
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(os.apiConfig.model).toBe('global-model');
   });
   it('discards a provider model-list response after the draft switches to another preset', async () => {
     let resolve!: (value: Response) => void;
