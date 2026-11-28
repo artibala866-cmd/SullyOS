@@ -145,15 +145,15 @@ it('模拟真实私聊请求：自定义身份关系在冲突人设与深度世�
     const finalSystem = String(payload.fullMessages[finalSystemIndex]?.content || '');
 
     expect(payload.fullMessages[0]?.role).toBe('system');
-    expect(firstSystem).toContain('当前身份自定义 · 最高优先级');
+    expect(firstSystem).toContain('你与当前用户的身份关系');
     expect(firstSystem).toContain(relation);
-    expect(firstSystem.indexOf('当前身份自定义 · 最高优先级')).toBeLessThan(firstSystem.indexOf(personaConflict));
+    expect(firstSystem.indexOf('你与当前用户的身份关系')).toBeLessThan(firstSystem.indexOf(personaConflict));
     expect(firstSystem).toContain(worldviewConflict);
     expect(worldbookIndex).toBeGreaterThan(0);
     expect(finalSystemIndex).toBeGreaterThan(worldbookIndex);
-    expect(finalSystem).toContain('生成前最终复核 · 最高优先级');
+    expect(finalSystem).toContain('本轮关系执行');
     expect(finalSystem).toContain(relation);
-    expect(finalSystem).toContain('均以此处当前身份关系为准');
+    expect(finalSystem).toContain('本轮涉及双方关系时按此设定执行');
     expect(joinMessages(payload.fullMessages)).toContain('我们是什么关系？');
 });
 
@@ -204,10 +204,10 @@ it('模拟真实私聊请求：身份关系留空时仍读取人设与世界书�
     expect(firstSystem).toContain(persona);
     expect(firstSystem).toContain(worldview);
     expect(worldbookIncluded).toBe(true);
-    expect(finalSystem).toContain('身份关系一致性复核（生成前最终检查）');
+    expect(finalSystem).toContain('本轮关系执行');
     expect(finalSystem).toContain('用户未填写身份关系');
-    expect(finalSystem).toContain('只依据核心人设、世界观、已启用世界书和真实互动判断');
-    expect(finalSystem).toContain('不默认恋爱');
+    expect(finalSystem).toContain('请以核心人设、世界观和已启用世界书中明确写出的双方关系为准');
+    expect(finalSystem).toContain('没有明确设定再结合实际互动自然判断');
     expect(joinMessages(payload.fullMessages)).toContain('你觉得我们是什么关系？');
 });
  
