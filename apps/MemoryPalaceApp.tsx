@@ -3554,6 +3554,15 @@ export default function MemoryPalaceApp() {
                     </button>
 
                     <SkipVectorMemoryChoice />
+                    {testResult && (
+                        <div style={{
+                            marginTop: 8, fontSize: 12, padding: '8px 12px', borderRadius: 8,
+                            background: testResult.startsWith('[ok]') ? '#f7f7f7' : '#f7f7f7',
+                            color: testResult.startsWith('[ok]') ? '#525252' : '#525252',
+                        }}>
+                            <StatusMessage msg={testResult} />
+                        </div>
+                    )}
                 </div>
 
                 {!guideSetup && <>
