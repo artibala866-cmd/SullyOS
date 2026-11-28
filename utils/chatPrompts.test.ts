@@ -204,8 +204,8 @@ describe('长时间间隔提示不会替角色预设恋爱关系', () => {
         const now = new Date(2026, 10, 27, 12, 0, 0).getTime();
         const previous = { id: 1, charId: 'c1', role: 'assistant', type: 'text', content: '上次消息', timestamp: now - 4 * 24 * 60 * 60 * 1000 } as any;
         const hint = ChatPrompts.getTimeGapHint(previous, now);
-        expect(hint).toContain('当前身份关系设定');
-        expect(hint).toContain('时间间隔本身不代表恋爱或亲密关系');
+        expect(hint).toContain('当前身份关系');
+        expect(hint).toContain('最近互动自然回应');
         expect(hint).not.toContain('想念、生气、担心或冷漠');
     });
 });

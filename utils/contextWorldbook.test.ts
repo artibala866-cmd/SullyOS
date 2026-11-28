@@ -28,12 +28,12 @@ describe('ContextBuilder 世界书公共契约', () => {
             identityRelationship: '我们是只在网上交流的普通网友，还没有线下见过面。',
         } as CharacterProfile;
         const result = await ContextBuilder.buildCoreContext(character, user);
-        expect(result).toContain('当前身份自定义 · 最高优先级');
+        expect(result).toContain('你与当前用户的身份关系');
         expect(result).toContain(character.identityRelationship);
-        expect(result.indexOf('当前身份自定义')).toBeLessThan(result.indexOf('角色正文'));
-        expect(result).toContain('生成前最终复核 · 最高优先级');
+        expect(result.indexOf('你与当前用户的身份关系')).toBeLessThan(result.indexOf('角色正文'));
+        expect(result).toContain('本轮关系执行');
         expect(result.lastIndexOf(character.identityRelationship!)).toBeGreaterThan(result.indexOf('本世界书把用户称为角色的恋人'));
-        expect(result.slice(result.lastIndexOf('生成前最终复核'))).toContain(character.identityRelationship);
+        expect(result.slice(result.lastIndexOf('本轮关系执行'))).toContain(character.identityRelationship);
         expect(result).not.toContain('你是一个温柔、拟人化的AI伴侣');
     });
 
@@ -45,19 +45,32 @@ describe('ContextBuilder 世界书公共契约', () => {
         } as CharacterProfile;
         const result = await ContextBuilder.buildCharacterContext({ char: character, user, history: [] });
         expect(result.coreContext).toContain('关系读取规则');
+        expect(result.coreContext).toContain('资料中已经写明的关系阶段和相处方式照常扮演');
         expect(result.coreContext).toContain('角色正文');
         expect(result.coreContext).toContain('故事发生在大学校园');
         expect(JSON.stringify(result.messages)).toContain('两人是多年同学。');
         expect(result.coreContext).not.toContain('你是一个温柔、拟人化的AI伴侣');
     });
 
+    it('留空时尊重人设和世界书已经明确写出的恋爱关系', async () => {
+        const character = {
+            ...char([book('explicit-romance', { content: '世界书明确设定：两人已经是恋人。' })]),
+            systemPrompt: '核心人设：角色与用户正在交往。',
+            identityRelationship: '',
+        } as CharacterProfile;
+        const result = await ContextBuilder.buildCharacterContext({ char: character, user, history: [] });
+        expect(result.coreContext).toContain('资料中已经写明的关系阶段和相处方式照常扮演');
+        expect(result.coreContext).toContain('核心人设：角色与用户正在交往。');
+        expect(JSON.stringify(result.messages)).toContain('世界书明确设定：两人已经是恋人。');
+        expect(result.coreContext).not.toContain('不擅自将双方认定为恋人');
+    });
+
     it('情绪评估用角色设定上下文也能读取当前身份的关系，且不补 AI 伴侣默认人格', async () => {
         const character = { ...char([]), identityRelationship: '两人是竞争对手。' } as CharacterProfile;
         const result = await ContextBuilder.buildRoleSettingsContext(character, { skipMemories: true });
         expect(result).toContain('两人是竞争对手。');
-        expect(result).toContain('当前身份自定义 · 最高优先级');
-        expect(result).toContain('生成前最终复核 · 最高优先级');
-        expect(result.slice(result.lastIndexOf('生成前最终复核'))).toContain('两人是竞争对手。');
+        expect(result).toContain('你与当前用户的身份关系');
+        expect(result).not.toContain('本轮关系执行');
         expect(result).not.toContain('你是一个温柔、拟人化的AI伴侣');
     });
 

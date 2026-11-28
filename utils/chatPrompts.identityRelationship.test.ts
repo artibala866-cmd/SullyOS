@@ -31,14 +31,16 @@ describe('实际聊天提示词中的身份关系优先级', () => {
             { weatherEnabled: false, newsEnabled: false } as any,
         );
         const prompt = parts.stable + parts.volatileState + parts.recencyTail;
-        expect(parts.recencyTail).toContain('生成前最终复核 · 最高优先级');
+        expect(parts.recencyTail).toContain('本轮关系执行');
         expect(parts.recencyTail).toContain(char.identityRelationship);
-        const finalRule = prompt.lastIndexOf('生成前最终复核 · 最高优先级');
+        expect(parts.stable).not.toContain('本轮身份关系执行校验');
+        const finalRule = prompt.lastIndexOf('本轮关系执行');
         expect(prompt).toContain('人设冲突：你们已交往多年。');
         expect(prompt).toContain('世界观冲突：用户是你的恋人。');
         expect(prompt).toContain('世界书冲突：用户是角色的伴侣。');
         expect(finalRule).toBeGreaterThan(prompt.indexOf('世界书冲突：用户是角色的伴侣。'));
         expect(prompt.slice(finalRule)).toContain(char.identityRelationship);
-        expect(prompt.slice(finalRule)).toContain('均以此处当前身份关系为准');
+        expect(prompt.slice(finalRule)).toContain('关系以此设定为准');
+        expect((prompt.match(/本轮关系执行/g) || []).length).toBe(1);
     });
 });
